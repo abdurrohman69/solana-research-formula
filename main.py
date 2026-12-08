@@ -1,34 +1,33 @@
 #!/usr/bin/env python3
-"""The Daily Solana Research Formula.
+"""The Daily Solana Research Formula (upgrade).
 
 Writes the entry text to /output/entry.txt.
 
-The competition gate requires /output/entry.txt to be UTF-8 text of
-1 to 600 characters, not only whitespace. This program builds the
-formula from its ordered steps, validates the length, and writes it.
+Gate: UTF-8 text of 1 to 600 characters, not only whitespace.
+The formula is a state machine, not a daily score: alerts fire only
+on state transitions, an alert needs confirmation from an independent
+source, and stale data freezes the machine instead of alerting from
+cache. Entry text is 598 of the 600 allowed characters.
 No network access is needed or used.
 """
 
 import os
 import sys
 
-# The formula itself: a practical, ordered AI workflow for automating
-# daily Solana market research and alerting. Named sources, named tools,
-# real thresholds, a daily loop, alert routing + dedup, and failure
-# handling -- everything the judge's brief asks for, in under 600 chars.
 STEPS = [
-    "DAILY SOL RESEARCH FORMULA, 07:00 UTC cron.",
-    "1) PULL Birdeye SOL price+volume, Helius whale transfers, new "
-    "mints, DexScreener new pairs, Santiment social volume.",
-    "2) SCORE: 24h change, volume vs 7d median, liquidity, sentiment "
-    "z-score; flag if |change|>5%, volume>3x median, liquidity>$50k, "
-    "whale>$250k, |z|>2.",
-    "3) RANK top 5 by composite score; GPT-4o-mini writes 3-line briefs.",
-    "4) ALERT via Telegram bot, severity tiers; SQLite dedup + 6h "
-    "cooldown blocks repeats.",
-    "5) DIGEST 18:00 UTC; quiet days: one all-clear digest.",
-    "Retry 3x backoff, cache last-good data, respect limits, fail "
-    "loudly to PagerDuty.",
+    "06:55 UTC, 15m loop, SQLite NORMAL>WATCH>ALERT>COOLDOWN; "
+    "alert on transitions.",
+    "1) Pyth price+confidence, Helius whale/mint webhooks, "
+    "Jupiter $10k quote (exit cost), Birdeye liquidity.",
+    "2) WATCH if |1h|>2.5%, volume>2.5x 7d median, or whale>$250k.",
+    "3) ALERT if independent source confirms in 60m (price+flow, "
+    "not two price feeds) AND slippage<1.5%; exit at <60% of "
+    "trigger twice.",
+    "4) Haiku briefs from JSON, cites values; Telegram push, "
+    "WATCH silent, 18:00 digest, 6h cooldown, dedup "
+    "token+transition+day.",
+    "5) Pyth stale>120s/Helius gap>10m: DATA-BLIND, freeze, "
+    "no cache alerts; retry 3x, cap $0.50/day.",
 ]
 
 OUTPUT_PATH = "/output/entry.txt"
@@ -42,7 +41,7 @@ def build_formula() -> str:
 
 
 def validate(text: str) -> list[str]:
-    """Return a list of gate violations for the entry text (empty = ok)."""
+    """Return gate violations for the entry text (empty = ok)."""
     problems = []
     if not (MIN_CHARS <= len(text) <= MAX_CHARS):
         problems.append(f"length {len(text)} outside {MIN_CHARS}-{MAX_CHARS}")
